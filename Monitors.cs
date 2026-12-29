@@ -12,6 +12,7 @@ using System.Windows.Threading;
 namespace Getmonitored {
 
 public static class Native {
+    public static readonly IntPtr NoMonitor = new IntPtr(-1);  // not zero: Windows gives that to the first real monitor
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct PhysicalMonitor {
         public IntPtr Handle;
@@ -69,7 +70,7 @@ public static class Native {
                 const int active = 1;
                 if ((device.Flags & active) == 0) continue;
                 displays.Add(new Display { Id = device.Id, Name = device.Name, Bounds = new Int32Rect(info.Bounds.Left, info.Bounds.Top, info.Bounds.Right - info.Bounds.Left, info.Bounds.Bottom - info.Bounds.Top),
-                    Handle = position < physical.Length ? physical[position].Handle : IntPtr.Zero });
+                    Handle = position < physical.Length ? physical[position].Handle : NoMonitor });
                 position++;
             }
         }
@@ -213,7 +214,7 @@ public class Feature {
 public class Range { public int Low = 0, High = 100; }
 
 public class Display {
-    public string Id, Name; public IntPtr Handle; public bool IsPanel; public Int32Rect Bounds;
+    public string Id, Name; public IntPtr Handle = Native.NoMonitor; public bool IsPanel; public Int32Rect Bounds;
     public Range Range = new Range();
     public List<Feature> Features = new List<Feature>();
     public HashSet<byte> Codes = new HashSet<byte>();
@@ -406,7 +407,7 @@ public static class Hub {
             Displays = found;
             Searching = false;
             if (DisplaysChanged != null) DisplaysChanged();
-            Run(() => { foreach (var display in old) if (display.Handle != IntPtr.Zero) Native.DestroyPhysicalMonitor(display.Handle); });
+            Run(() => { foreach (var display in old) if (display.Handle != Native.NoMonitor) Native.DestroyPhysicalMonitor(display.Handle); });
         }));
     }
 

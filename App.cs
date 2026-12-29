@@ -85,14 +85,17 @@ public class Settings {
 public static class Automatic {
     static string applied;
     static Dictionary<string, uint> beforeIdle;
+    static bool restedSinceOff;
 
     public static TimePoint Due(List<TimePoint> points, int minute) {
         return points.Where(p => p.Minute <= minute).OrderBy(p => p.Minute).LastOrDefault() ?? points.OrderBy(p => p.Minute).LastOrDefault();
     }
 
     public static void Tick(Settings settings, DateTime now, double idleSeconds, bool videoPlaying) {
-        // With every screen off there is no button to see, so touching the mouse or keyboard turns them on.
-        if (idleSeconds < 2 && Hub.Displays.Count > 0 && Hub.Displays.All(d => d.IsOff)) foreach (var d in Hub.Displays) Hub.TurnOn(d);
+        // With every screen off there is no button to see, so touching the mouse or keyboard turns them on. The click that turned them off does not count.
+        if (Hub.Displays.Count == 0 || Hub.Displays.Any(d => !d.IsOff)) restedSinceOff = false;
+        else if (idleSeconds >= 2) restedSinceOff = true;
+        else if (restedSinceOff) foreach (var d in Hub.Displays) Hub.TurnOn(d);
 
         var lit = Hub.Displays.Where(d => d.Brightness != null).ToList();
         if (lit.Count == 0) return;
@@ -281,11 +284,17 @@ public static class App {
         SetWindowPos(handle, IntPtr.Zero, to.X + Math.Max(0, (to.Width - (box.Right - box.Left)) / 2), to.Y + Math.Max(0, (to.Height - (box.Bottom - box.Top)) / 2), 0, 0, keepSize | keepOrder);
     }
 
-    // Windows' own screen-off, which any key or mouse movement undoes. A monitor's power command may need its button.
+    // Any key or mouse movement undoes this. Windows' own screen-off works on every screen, but a ViewSonic VX3219-PC-MHD kept coming on again,
+    // so monitors that are known to come back are told directly. The others could need their own power button.
     public static void TurnScreensOff() {
         flyout.Hide();
         var wait = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };  // or letting go of the mouse wakes them again
-        wait.Tick += (s, e) => { wait.Stop(); PostMessage(new WindowInteropHelper(flyout).EnsureHandle(), 0x0112, (IntPtr)0xF170, (IntPtr)2); };
+        wait.Tick += (s, e) => {
+            wait.Stop();
+            var lit = Hub.Displays.Where(d => !d.IsOff).ToList();
+            if (lit.Count > 0 && lit.All(d => d.CanTurnOff && Settings.ComesBack.Contains(d.Id))) foreach (var d in lit) Hub.Set(d.Get(Feature.Power), 4);
+            else PostMessage(new WindowInteropHelper(flyout).EnsureHandle(), 0x0112, (IntPtr)0xF170, (IntPtr)2);
+        };
         wait.Start();
     }
 

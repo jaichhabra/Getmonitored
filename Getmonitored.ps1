@@ -59,6 +59,8 @@ if ($Test) {
 
     $power = New-Object Getmonitored.Feature -Property @{ Display = $display; Code = 0xD6; Value = 4 }
     $display.Features.Add($power)
+    [void](& $tick '2026-01-02 21:00' 0 $false)
+    Assert 'the click that turned it off does not turn it on' $display.IsOff $true
     [void](& $tick '2026-01-02 21:00' 300 $false)
     Assert 'stays off while nobody is there' $display.IsOff $true
     [void](& $tick '2026-01-02 21:00' 1 $false)

@@ -40,6 +40,6 @@ powershell -ExecutionPolicy RemoteSigned -File .\Getmonitored.ps1 -Test
 
 ## Known problems
 
-- With only one screen, "Turn off" may not hold: on a ViewSonic VX3219-PC-MHD the monitor kept switching between off and on.
+- With only one screen, "Turn off" may not hold on a monitor the app has not seen turn back on yet. It uses Windows' own screen-off there, and a ViewSonic VX3219-PC-MHD kept switching between off and on with that.
 - Switching inputs, the reset buttons and using two real external monitors haven't been tested.
 - It has only been tried on one external monitor (that ViewSonic) and one laptop screen.
